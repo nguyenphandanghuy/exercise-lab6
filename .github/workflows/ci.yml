@@ -1,0 +1,88 @@
+name: Lab 6 Verification CI Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  client-gates:
+    name: Client (tsc, ESLint, Vitest, Build, Playwright E2E)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    env:
+      VITE_FIREBASE_API_KEY: ci-dummy-api-key
+      VITE_FIREBASE_AUTH_DOMAIN: exercise-lab6.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: exercise-lab6
+      VITE_FIREBASE_APP_ID: 1:000000000000:web:ci0000000000
+      VITE_API_BASE_URL: http://127.0.0.1:4000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install client dependencies
+        run: npm ci
+      - name: Gate 1 — Static Type Checking
+        run: npx tsc -p tsconfig.app.json --noEmit
+      - name: Gate 2 — ESLint
+        run: npm run lint
+      - name: Gate 3 — Vitest Unit Suite
+        run: npm run test
+      - name: Build production bundle
+        run: npm run build
+      - name: Verify zero server secret leaks in dist
+        run: |
+          if grep -rnE 'R2_SECRET_ACCESS_KEY|R2_ACCESS_KEY_ID|FIREBASE_SERVICE_ACCOUNT|CLOUDINARY_API_SECRET' dist; then
+            echo "::error::Detected server secret reference in client bundle!"
+            exit 1
+          fi
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Gate 4 — Playwright E2E Suite
+        run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            client/playwright-report/
+            client/test-results/
+
+  server-typecheck:
+    name: Server Typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run typecheck
+
+  mcp-server-typecheck:
+    name: MCP Server Typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run typecheck
