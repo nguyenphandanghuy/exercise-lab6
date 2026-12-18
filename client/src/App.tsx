@@ -4,6 +4,7 @@ import {
   EvidenceUploadForm,
   type EvidenceSubmission,
 } from './components/EvidenceUploadForm';
+import { ImageUpload, type UploadedPost } from './components/ImageUpload';
 import { PostStream } from './components/PostStream';
 import { StoriesStrip } from './components/StoriesStrip';
 import { mergePostDelta, usePusherDelta } from './hooks/usePusherDelta';
@@ -43,7 +44,7 @@ const INITIAL_STORIES: StoryProps[] = [
     label: 'Queue Shell',
     timestamp: 'Demo · 14:32',
     status: 'new',
-    summary: 'Khu vực nhận đóng góp minh chứng mới (sẽ nối API upload trực tiếp ở Sprint 2).',
+    summary: 'Khu vực nhận đóng góp minh chứng mới (nối API upload trực tiếp ở Sprint 2).',
     initials: 'CM',
   },
 ];
@@ -126,6 +127,28 @@ export function App() {
       sharedByMe: false,
       verifiedBadge: false,
       createdAt: new Date().toISOString(),
+    };
+
+    setPosts((prev) => mergePostDelta(prev, nextPost));
+  }
+
+  function handleRemotePostCreated(uploaded: UploadedPost) {
+    const nextPost: PostProps = {
+      _id: uploaded._id,
+      author: uploaded.authorUid,
+      role: 'Verified API Upload',
+      tag: '#DirectUpload',
+      caption: uploaded.caption,
+      mediaUrl: uploaded.mediaUrl,
+      mediaName: 'Ảnh minh chứng từ CDN',
+      likes: 0,
+      liked: false,
+      verifiedCount: 0,
+      verifiedByMe: false,
+      shares: 0,
+      sharedByMe: false,
+      verifiedBadge: true,
+      createdAt: uploaded.createdAt,
     };
 
     setPosts((prev) => mergePostDelta(prev, nextPost));
@@ -214,7 +237,7 @@ export function App() {
     <div className="app-shell">
       <header className="top-bar">
         <div>
-          <p className="eyebrow">UIT Lab 6 · Sprint 1</p>
+          <p className="eyebrow">UIT Lab 6 · Sprint 1–2</p>
           <h1>#JusticeForHimassTanVuu — Social Evidence Feed</h1>
         </div>
         <AuthModal />
@@ -222,6 +245,7 @@ export function App() {
 
       <main className="feed-layout">
         <StoriesStrip stories={INITIAL_STORIES} />
+        <ImageUpload onPostCreated={handleRemotePostCreated} />
         <EvidenceUploadForm
           onSubmitEvidence={handleSubmitEvidence}
           onSimulateNewDelta={handleSimulateNewDelta}
